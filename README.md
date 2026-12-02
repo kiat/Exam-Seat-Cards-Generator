@@ -1,2 +1,274 @@
-# Exam-Seat-Cards-Generator
-Exam Seat Cards Generator
+# Exam Seat Cards Generator
+
+A small Python tool that turns a list of student names into printable exam seat cards.
+
+It reads names from a CSV file, numbers the students in the order they appear in the file, and creates a PDF with **one page per student**. Each page shows the student's seat number and name in large, centred text, ready to print and place on the chairs so students can find their seats quickly on exam day.
+
+```
+┌──────────────────────────────────────┐
+│            Final Exam                │
+│                                      │
+│             SEAT NO.                 │
+│                                      │
+│                12                    │
+│                                      │
+│         ────────────────             │
+│          Alice Johnson               │
+└──────────────────────────────────────┘
+```
+
+---
+
+## Table of Contents
+
+- [Features](#features)
+- [Project Files](#project-files)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Preparing the CSV File](#preparing-the-csv-file)
+- [Usage](#usage)
+- [Command-Line Options](#command-line-options)
+- [Examples](#examples)
+- [Page Layout](#page-layout)
+- [Printing Tips](#printing-tips)
+- [Fonts and Special Characters](#fonts-and-special-characters)
+- [Troubleshooting](#troubleshooting)
+- [Customising the Design](#customising-the-design)
+
+---
+
+## Features
+
+- **Automatic numbering:** students are numbered 1, 2, 3, … in the order they appear in the CSV file.
+- **One page per student:** a single PDF containing every seat card, ready to print in one go.
+- **Large, centred text:** the seat number fills a big part of the page and is readable from a distance.
+- **Long names handled:** names that are too long for one line wrap onto two balanced lines and shrink only if still needed.
+- **Flexible CSV input:** works with or without a header row, and with comma, semicolon or tab separators.
+- **Excel-friendly:** CSV files saved from Microsoft Excel (including the hidden UTF-8 BOM) are read correctly.
+- **International names:** accented and non-English Latin letters (é, ü, ç, ı, ş, ñ …) print correctly when a Unicode font is available.
+- **Optional extras:** exam title on every page, custom starting number, and portrait or landscape pages.
+- **Seat list in the terminal:** the full seat assignment is printed after the PDF is created, which you can keep as your own seating record.
+
+---
+
+## Project Files
+
+| File | Description |
+|------|-------------|
+| `seat_cards.py` | The main script. |
+| `students.csv` | The list of student names (input). A sample is included. |
+| `seat_cards.pdf` | The generated seat cards (output). Created when you run the script. |
+| `README.md` | This documentation. |
+
+---
+
+## Requirements
+
+- **Python 3.8 or newer.** Check with `python --version` (or `python3 --version` on macOS/Linux).
+- **ReportLab**, the PDF library used by the script.
+
+Works on Windows, macOS and Linux.
+
+---
+
+## Installation
+
+1. Download or copy `seat_cards.py` into a folder of your choice.
+2. Open a terminal (Command Prompt or PowerShell on Windows) in that folder.
+3. Install ReportLab:
+
+   ```bash
+   pip install reportlab
+   ```
+
+   On some systems you may need `pip3` instead of `pip`, or `python -m pip install reportlab`.
+
+---
+
+## Preparing the CSV File
+
+Create a file named **`students.csv`** in the same folder as the script. Put **one student per row**, in the seating order you want. The first student gets seat 1, the second gets seat 2, and so on.
+
+### Option A: with a header row (recommended)
+
+```csv
+Name
+Alice Johnson
+Bob Smith
+Carlos Hernández
+Fatma Yılmaz
+```
+
+The header is detected automatically if the name column is called one of the following (upper/lower case does not matter):
+
+`Name`, `Names`, `Student`, `Student Name`, `Student_Name`, `Full Name`, `FullName`, `Full_Name`
+
+Your file may contain other columns too. Only the name column is used:
+
+```csv
+Student Number,Name,Class
+20231,Alice Johnson,10A
+20232,Bob Smith,10A
+```
+
+### Option B: no header row
+
+```csv
+Alice Johnson
+Bob Smith
+Carlos Hernández
+```
+
+When no recognised header is found, the **first column** of every row is used as the name.
+
+### Notes
+
+- Empty rows are skipped automatically.
+- Extra spaces inside or around names are cleaned up (`"  Bob   Smith "` becomes `"Bob Smith"`).
+- Separators can be commas (`,`), semicolons (`;`) or tabs. Semicolons are common in European versions of Excel, and they are detected automatically.
+- Save the file as **UTF-8** if your names contain special characters. In Excel, choose *File → Save As → CSV UTF-8 (Comma delimited)*.
+- Want to seat students randomly instead of in list order? Shuffle the rows in Excel first (add a column with `=RAND()`, sort by it, then delete it) and save the CSV.
+
+---
+
+## Usage
+
+From the folder that contains `seat_cards.py` and `students.csv`, run:
+
+```bash
+python seat_cards.py
+```
+
+This creates **`seat_cards.pdf`** in the same folder and prints the seat list:
+
+```
+Created 'seat_cards.pdf' with 4 page(s):
+  Seat   1: Alice Johnson
+  Seat   2: Bob Smith
+  Seat   3: Carlos Hernández
+  Seat   4: Fatma Yılmaz
+```
+
+Open the PDF, check it, and print it.
+
+---
+
+## Command-Line Options
+
+All options are optional. Without any options the script reads `students.csv` and writes `seat_cards.pdf`.
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--input FILE` | `students.csv` | The CSV file to read names from. |
+| `--output FILE` | `seat_cards.pdf` | The name of the PDF file to create. |
+| `--title "TEXT"` | *(none)* | A title printed at the top of every page, such as the exam name or room. |
+| `--start N` | `1` | The number given to the first student. Useful for numbering across several rooms. |
+| `--portrait` | landscape | Use portrait A4 pages instead of landscape. |
+| `-h`, `--help` | | Show the built-in help message. |
+
+---
+
+## Examples
+
+Add an exam title to every page:
+
+```bash
+python seat_cards.py --title "Mathematics Final Exam – Room B12"
+```
+
+Use a different input file and output name:
+
+```bash
+python seat_cards.py --input class_10A.csv --output 10A_seat_cards.pdf
+```
+
+Number two rooms consecutively (Room 1 has 30 students, so Room 2 starts at 31):
+
+```bash
+python seat_cards.py --input room1.csv --output room1.pdf --title "Room 1"
+python seat_cards.py --input room2.csv --output room2.pdf --title "Room 2" --start 31
+```
+
+Create portrait pages:
+
+```bash
+python seat_cards.py --portrait
+```
+
+---
+
+## Page Layout
+
+Each page (A4, landscape by default) contains, from top to bottom:
+
+1. A rounded border around the page.
+2. The exam title, if `--title` was given.
+3. The label **SEAT NO.**
+4. The seat number in very large bold type.
+5. A divider line.
+6. The student's name in large bold type. Long names wrap onto two lines.
+
+Everything is centred horizontally on the page.
+
+---
+
+## Printing Tips
+
+- In the print dialog, choose **Actual size** / **100%** (not "Fit to page") so the border is not cut off.
+- Make sure the printer orientation matches the PDF (landscape by default, or portrait if you used `--portrait`).
+- Thicker paper or light card stock makes the cards easier to handle and less likely to blow away.
+- Print single-sided.
+- Keep the seat list printed in the terminal (or copy it into a document) as your master seating plan.
+
+---
+
+## Fonts and Special Characters
+
+To show accented and international letters correctly, the script looks for a Unicode font in these places, in order:
+
+| System | Font file looked for |
+|--------|----------------------|
+| Linux | `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` (and `-Bold`) |
+| Windows | `C:/Windows/Fonts/arial.ttf` and `arialbd.ttf` |
+| macOS | `/Library/Fonts/Arial.ttf` or `/System/Library/Fonts/Supplemental/Arial.ttf` (and Bold) |
+
+If none is found, the script falls back to the built-in Helvetica font, which supports basic Western European letters only. Other characters may then appear as black boxes.
+
+**Using your own font:** open `seat_cards.py`, find the `FONT_CANDIDATES` list near the top, and add a line with the paths to your regular and bold `.ttf` files at the start of the list:
+
+```python
+FONT_CANDIDATES = [
+    ("C:/MyFonts/MyFont-Regular.ttf", "C:/MyFonts/MyFont-Bold.ttf"),
+    ...
+]
+```
+
+> **Note:** right-to-left scripts such as Arabic or Hebrew need extra text-shaping libraries and are not supported out of the box.
+
+---
+
+## Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| `ModuleNotFoundError: No module named 'reportlab'` | Run `pip install reportlab`. If you have several Python versions, use `python -m pip install reportlab` with the same `python` you run the script with. |
+| `Error: 'students.csv' not found` | Make sure the CSV is in the same folder you run the command from, or give its path with `--input`. |
+| `Error: 'students.csv' is empty` | The file has no content. Add the student names and save again. |
+| `Error: no student names found in the file` | The name column is empty or not where the script expects it. Check the header name (see [Preparing the CSV File](#preparing-the-csv-file)) or move the names to the first column. |
+| The header (e.g. "Name") appears as a student | Your header is not one of the recognised names. Rename it to `Name`, or delete the header row. |
+| Strange characters like `Ã©` instead of `é` | The CSV was not saved as UTF-8. Re-save it as *CSV UTF-8* in Excel. |
+| Letters appear as black boxes | No Unicode font was found. See [Fonts and Special Characters](#fonts-and-special-characters). |
+| `PermissionError` when saving the PDF | The PDF is still open in a viewer. Close it and run the script again. |
+| The border is cut off when printing | Print at **Actual size / 100%** instead of "Fit to page". |
+
+---
+
+## Customising the Design
+
+The look of each page is defined in the `draw_card()` function in `seat_cards.py`. Some easy changes:
+
+- **Label text:** change `"SEAT NO."` to anything you like, for example `"PLATZ NR."` or `"SIRA NO."`.
+- **Colours:** change the `HexColor("#333333")` and `HexColor("#555555")` values.
+- **Name size:** change the `60` in `fit_font_size(name, bold, 60, usable_w)` to make names bigger or smaller.
+- **Paper size:** replace `A4` with `letter` (imported from `reportlab.lib.pagesizes`) for US Letter paper.
+- **Border:** change `c.setLineWidth(4)` for a thicker or thinner border, or remove the `c.roundRect(...)` line to drop it.

@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""
+Exam Seat Cards Generator
+-------------------------
+Reads student names from "students.csv", numbers them in the order they
+appear in the file (1, 2, 3, ...), and creates "seat_cards.pdf" with one
+page per student showing the seat/ID number and the name in large,
+centred text - ready to print and place on the chairs.
+
+Requirements:
+    pip install reportlab
+
+Usage:
+    python seat_cards.py
+    python seat_cards.py --title "Mathematics Final Exam - Room B12"
+    python seat_cards.py --input myclass.csv --output cards.pdf --portrait
+
+CSV format (either works):
+    - With a header row containing a column called "name" (or "Name",
+      "Student Name", ...), e.g.
+          Name
+          Alice Johnson
+          Bob Smith
+    - Or no header at all: the first column of each row is the name.
+"""
+
+import argparse
+import csv
+import os
+import sys
+
+from reportlab.lib.colors import black, HexColor
+from reportlab.lib.pagesizes import A4, landscape, portrait
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas
+
+NAME_HEADERS = {"name", "names", "student", "student name", "student_name",
+                "full name", "fullname", "full_name"}
+
+# Unicode fonts tried in order (support accented / non-English letters).
+# If none is found, the built-in Helvetica is used (basic Latin only).
+FONT_CANDIDATES = [
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),       # Linux
+    ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),  # Windows
+    ("/Library/Fonts/Arial.ttf", "/Library/Fonts/Arial Bold.ttf"),   # macOS
+    ("/System/Library/Fonts/Supplemental/Arial.ttf",
+     "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),          # macOS
+]
+
+
+def setup_fonts():
+    """Register a Unicode TTF font if available; return (regular, bold)."""
+    for regular, bold in FONT_CANDIDATES:
+        if os.path.exists(regular) and os.path.exists(bold):
+            pdfmetrics.registerFont(TTFont("CardFont", regular))
+            pdfmetrics.registerFont(TTFont("CardFont-Bold", bold))
+            return "CardFont", "CardFont-Bold"
+    return "Helvetica", "Helvetica-Bold"
+
+
+def read_students(path):
+    """Return the list of student names in file order."""
+    if not os.path.exists(path):
+        sys.exit(f"Error: '{path}' not found. Put it next to this script.")
+
+    # utf-8-sig strips the invisible BOM that Excel adds to CSV files
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        sample = f.read(4096)
+        f.seek(0)
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+        except csv.Error:
+            dialect = csv.excel
+        rows = [r for r in csv.reader(f, dialect) if any(c.strip() for c in r)]
+
+    if not rows:
+        sys.exit(f"Error: '{path}' is empty.")
+
+    # Detect a header row and which column holds the name
+    header = [c.strip().lower() for c in rows[0]]
+    name_col = 0
+    if any(h in NAME_HEADERS for h in header):
+        name_col = next(i for i, h in enumerate(header) if h in NAME_HEADERS)
+        rows = rows[1:]
+
+    names = []
+    for r in rows:
+        if name_col < len(r) and r[name_col].strip():
+            names.append(" ".join(r[name_col].split()))  # tidy spaces
+    if not names:
+        sys.exit("Error: no student names found in the file.")
+    return names
+
+
+def fit_font_size(text, font, max_size, max_width):
+    """Largest font size (<= max_size) at which text fits in max_width."""
+    size = max_size
+    while size > 10 and pdfmetrics.stringWidth(text, font, size) > max_width:
+        size -= 1
+    return size
+
+
+def draw_card(c, page_w, page_h, seat_no, name, title, fonts):
+    regular, bold = fonts
+    margin = 36                      # 0.5 inch
+    usable_w = page_w - 2 * margin - 60
+    cx = page_w / 2
+
+    # Decorative border
+    c.setStrokeColor(HexColor("#333333"))
+    c.setLineWidth(4)
+    c.roundRect(margin, margin, page_w - 2 * margin, page_h - 2 * margin, 24)
+
+    # Optional exam title at the top
+    if title:
+        size = fit_font_size(title, regular, 28, usable_w)
+        c.setFont(regular, size)
+        c.setFillColor(HexColor("#444444"))
+        c.drawCentredString(cx, page_h - margin - 60, title)
+
+    # "SEAT NO." label
+    c.setFillColor(HexColor("#555555"))
+    c.setFont(regular, 36)
+    c.drawCentredString(cx, page_h * 0.70, "SEAT NO.")
+
+    # Big seat / ID number
+    num = str(seat_no)
+    num_size = fit_font_size(num, bold, int(page_h * 0.32), usable_w)
+    c.setFillColor(black)
+    c.setFont(bold, num_size)
+    c.drawCentredString(cx, page_h * 0.70 - num_size * 0.85, num)
+
+    # Divider line
+    line_y = page_h * 0.27
+    c.setLineWidth(2)
+    c.line(cx - usable_w * 0.35, line_y, cx + usable_w * 0.35, line_y)
+
+    # Student name: one line if it fits large, otherwise split onto two
+    # lines; shrinks automatically only if still too long
+    name_size = fit_font_size(name, bold, 60, usable_w)
+    words = name.split()
+    if name_size < 44 and len(words) > 1:
+        # split at the word boundary that balances the two lines best
+        best = min(range(1, len(words)), key=lambda k: abs(
+            len(" ".join(words[:k])) - len(" ".join(words[k:]))))
+        lines = [" ".join(words[:best]), " ".join(words[best:])]
+        name_size = min(fit_font_size(l, bold, 40, usable_w) for l in lines)
+        c.setFont(bold, name_size)
+        y = line_y - name_size - 10
+        for l in lines:
+            c.drawCentredString(cx, y, l)
+            y -= name_size * 1.15
+    else:
+        c.setFont(bold, name_size)
+        c.drawCentredString(cx, line_y - name_size - 20, name)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Create exam seat cards PDF.")
+    p.add_argument("--input", default="students.csv", help="CSV file")
+    p.add_argument("--output", default="seat_cards.pdf", help="PDF file")
+    p.add_argument("--title", default="", help="Optional exam title")
+    p.add_argument("--start", type=int, default=1, help="First seat number")
+    p.add_argument("--portrait", action="store_true",
+                   help="Portrait pages (default is landscape)")
+    args = p.parse_args()
+
+    names = read_students(args.input)
+    fonts = setup_fonts()
+    pagesize = portrait(A4) if args.portrait else landscape(A4)
+    page_w, page_h = pagesize
+
+    c = canvas.Canvas(args.output, pagesize=pagesize)
+    c.setTitle("Exam Seat Cards")
+    for i, name in enumerate(names):
+        draw_card(c, page_w, page_h, args.start + i, name, args.title, fonts)
+        c.showPage()                 # one page per student
+    c.save()
+
+    print(f"Created '{args.output}' with {len(names)} page(s):")
+    for i, name in enumerate(names):
+        print(f"  Seat {args.start + i:>3}: {name}")
+
+
+if __name__ == "__main__":
+    main()
