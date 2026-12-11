@@ -7,13 +7,12 @@ It reads names from a CSV file, numbers the students in the order they appear in
 ```
 ┌──────────────────────────────────────┐
 │            Final Exam                │
-│                                      │
 │   SEAT NO.      │    ▛▀▀▜▞▚▛▀▀▜      │
-│                 │    ▌▀▀▐▚▞▌▀▀▐      │
-│      12         │    ▙▄▄▟▞▚▙▄▄▟      │
-│                 │                    │
-│         ────────────────             │
+│      12         │    ▌▀▀▐▚▞▌▀▀▐      │
+│─────────────────┴──────────────────│  ← 50% of card height
+│                                      │
 │          Alice Johnson               │
+│                                      │
 └──────────────────────────────────────┘
 ```
 
@@ -215,15 +214,18 @@ python seat_cards.py --portrait
 
 ## Page Layout
 
-Each page (A4, landscape by default) contains, from top to bottom:
+Each page (A4, landscape by default) is split horizontally into two parts, each **50% of the card's height**:
 
-1. A rounded border around the page.
-2. The exam title, if `--title` was given.
-3. The middle area, split into two halves by a thin vertical line:
-   - **Left:** the label **SEAT NO.** and the seat number in very large bold type.
+**Upper half**
+1. The exam title at the top, if `--title` was given.
+2. Split into two sides by a thin vertical line:
+   - **Left:** the label **SEAT NO.** and the seat number in large bold type.
    - **Right:** a **QR code** generated from the student's name.
-4. A horizontal divider line.
-5. The student's name in large bold type, centred. Long names wrap onto two lines.
+
+**Lower half**
+3. The student's name in large bold type, centred. Long names wrap onto two lines.
+
+A rounded border surrounds the page, and a horizontal divider marks the split between the two halves.
 
 The QR code uses ReportLab's built-in generator, so no extra package is needed. Scanning it gives the student's name exactly as printed on the card.
 
@@ -286,7 +288,7 @@ The look of each page is defined in the `draw_card()` function in `seat_cards.py
 
 - **Label text:** change `"SEAT NO."` to anything you like, for example `"PLATZ NR."` or `"SIRA NO."`.
 - **Colours:** change the `HexColor("#333333")` and `HexColor("#555555")` values.
-- **QR code size:** change `qr_size = min(half_w, page_h * 0.38)` in `draw_card()`.
+- **QR code size:** change the size passed to `draw_qr(...)` in `draw_card()`.
 - **Name size:** change the `60` in `fit_font_size(name, bold, 60, usable_w)` to make names bigger or smaller.
 - **Paper size:** replace `A4` with `letter` (imported from `reportlab.lib.pagesizes`) for US Letter paper.
 - **Border:** change `c.setLineWidth(4)` for a thicker or thinner border, or remove the `c.roundRect(...)` line to drop it.

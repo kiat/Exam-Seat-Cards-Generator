@@ -5,8 +5,8 @@ Exam Seat Cards Generator
 Reads student names from "students.csv", numbers them in CSV order
 (use --random for random order, --seed N to repeat a shuffle), and creates "seat_cards.pdf" with one
 page per student showing the seat/ID number and the name in large,
-centred text, plus a QR code of the name on the right half of the page
-(seat number on the left) - ready to print and place on the chairs.
+text. The card's upper half has the seat number (left) and a QR code of the
+name (right); the lower half has the name - ready to print and place on the chairs.
 
 Requirements:
     pip install reportlab
@@ -135,38 +135,49 @@ def draw_card(c, page_w, page_h, seat_no, name, title, fonts):
         c.setFillColor(HexColor("#444444"))
         c.drawCentredString(cx, page_h - margin - 60, title)
 
-    # Page is split into two halves: seat number on the left, QR on the right
+    # Card is split into an UPPER half and a LOWER half (50% of the height
+    # each). Upper: seat number (left) + QR code (right). Lower: the name.
+    mid = page_h / 2
+    c.setStrokeColor(HexColor("#BBBBBB"))
+    c.setLineWidth(2)
+    c.line(margin + 20, mid, page_w - margin - 20, mid)
+
+    # ---- UPPER HALF -------------------------------------------------
+    top = page_h - margin - (90 if title else 20)   # leave room for title
+    bottom = mid + 20
+    region_h = top - bottom
+    region_cy = (top + bottom) / 2
     left_cx = page_w * 0.25
     right_cx = page_w * 0.75
     half_w = page_w / 2 - margin - 40
-    mid_y = page_h * 0.52            # vertical centre of the upper area
 
-    c.setStrokeColor(HexColor("#BBBBBB"))
-    c.setLineWidth(1.5)
-    c.line(page_w / 2, page_h * 0.33, page_w / 2, page_h * 0.78)
+    # thin vertical line between the number and the QR code
+    c.line(cx, bottom, cx, top)
 
     # LEFT: "SEAT NO." label and big seat / ID number
+    label_h = 55
     c.setFillColor(HexColor("#555555"))
     c.setFont(regular, 32)
-    c.drawCentredString(left_cx, page_h * 0.70, "SEAT NO.")
+    c.drawCentredString(left_cx, top - 30, "SEAT NO.")
 
     num = str(seat_no)
-    num_size = fit_font_size(num, bold, int(page_h * 0.32), half_w)
+    avail_h = region_h - label_h
+    num_size = fit_font_size(num, bold, int(avail_h / 0.75), half_w)
+    digit_h = 0.72 * num_size
+    baseline = bottom + (avail_h - digit_h) / 2
     c.setFillColor(black)
     c.setFont(bold, num_size)
-    c.drawCentredString(left_cx, page_h * 0.70 - num_size * 0.85, num)
+    c.drawCentredString(left_cx, baseline, num)
 
     # RIGHT: QR code generated from the student's name
-    qr_size = min(half_w, page_h * 0.38)
-    draw_qr(c, name, right_cx, mid_y, qr_size)
+    draw_qr(c, name, right_cx, region_cy, min(half_w, region_h))
 
-    # Divider line
-    line_y = page_h * 0.27
-    c.setLineWidth(2)
-    c.line(cx - usable_w * 0.35, line_y, cx + usable_w * 0.35, line_y)
+    # ---- LOWER HALF: student name, centred in the bottom 50% --------
+    lower_cy = (mid + margin) / 2
+    c.setFillColor(black)
 
-    # Student name: one line if it fits large, otherwise split onto two
-    # lines; shrinks automatically only if still too long
+    # one line if it fits large, otherwise split onto two lines;
+    # shrinks automatically only if still too long
     name_size = fit_font_size(name, bold, 60, usable_w)
     words = name.split()
     if name_size < 44 and len(words) > 1:
@@ -176,13 +187,13 @@ def draw_card(c, page_w, page_h, seat_no, name, title, fonts):
         lines = [" ".join(words[:best]), " ".join(words[best:])]
         name_size = min(fit_font_size(l, bold, 40, usable_w) for l in lines)
         c.setFont(bold, name_size)
-        y = line_y - name_size - 10
+        y = lower_cy + name_size * 0.575 - name_size * 0.36
         for l in lines:
             c.drawCentredString(cx, y, l)
             y -= name_size * 1.15
     else:
         c.setFont(bold, name_size)
-        c.drawCentredString(cx, line_y - name_size - 20, name)
+        c.drawCentredString(cx, lower_cy - name_size * 0.36, name)
 
 
 def main():
