@@ -5,7 +5,8 @@ Exam Seat Cards Generator
 Reads student names from "students.csv", numbers them in the order they
 appear in the file (1, 2, 3, ...), and creates "seat_cards.pdf" with one
 page per student showing the seat/ID number and the name in large,
-centred text - ready to print and place on the chairs.
+centred text, plus a QR code of the name on the right half of the page
+(seat number on the left) - ready to print and place on the chairs.
 
 Requirements:
     pip install reportlab
@@ -29,6 +30,9 @@ import csv
 import os
 import sys
 
+from reportlab.graphics import renderPDF
+from reportlab.graphics.barcode import qr
+from reportlab.graphics.shapes import Drawing
 from reportlab.lib.colors import black, HexColor
 from reportlab.lib.pagesizes import A4, landscape, portrait
 from reportlab.pdfbase import pdfmetrics
@@ -102,6 +106,16 @@ def fit_font_size(text, font, max_size, max_width):
     return size
 
 
+def draw_qr(c, text, center_x, center_y, size):
+    """Draw a QR code encoding `text`, centred on (center_x, center_y)."""
+    widget = qr.QrCodeWidget(text)
+    x0, y0, x1, y1 = widget.getBounds()
+    d = Drawing(size, size,
+                transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
+    d.add(widget)
+    renderPDF.draw(d, c, center_x - size / 2, center_y - size / 2)
+
+
 def draw_card(c, page_w, page_h, seat_no, name, title, fonts):
     regular, bold = fonts
     margin = 36                      # 0.5 inch
@@ -120,17 +134,30 @@ def draw_card(c, page_w, page_h, seat_no, name, title, fonts):
         c.setFillColor(HexColor("#444444"))
         c.drawCentredString(cx, page_h - margin - 60, title)
 
-    # "SEAT NO." label
-    c.setFillColor(HexColor("#555555"))
-    c.setFont(regular, 36)
-    c.drawCentredString(cx, page_h * 0.70, "SEAT NO.")
+    # Page is split into two halves: seat number on the left, QR on the right
+    left_cx = page_w * 0.25
+    right_cx = page_w * 0.75
+    half_w = page_w / 2 - margin - 40
+    mid_y = page_h * 0.52            # vertical centre of the upper area
 
-    # Big seat / ID number
+    c.setStrokeColor(HexColor("#BBBBBB"))
+    c.setLineWidth(1.5)
+    c.line(page_w / 2, page_h * 0.33, page_w / 2, page_h * 0.78)
+
+    # LEFT: "SEAT NO." label and big seat / ID number
+    c.setFillColor(HexColor("#555555"))
+    c.setFont(regular, 32)
+    c.drawCentredString(left_cx, page_h * 0.70, "SEAT NO.")
+
     num = str(seat_no)
-    num_size = fit_font_size(num, bold, int(page_h * 0.32), usable_w)
+    num_size = fit_font_size(num, bold, int(page_h * 0.32), half_w)
     c.setFillColor(black)
     c.setFont(bold, num_size)
-    c.drawCentredString(cx, page_h * 0.70 - num_size * 0.85, num)
+    c.drawCentredString(left_cx, page_h * 0.70 - num_size * 0.85, num)
+
+    # RIGHT: QR code generated from the student's name
+    qr_size = min(half_w, page_h * 0.38)
+    draw_qr(c, name, right_cx, mid_y, qr_size)
 
     # Divider line
     line_y = page_h * 0.27
