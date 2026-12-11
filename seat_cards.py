@@ -2,8 +2,8 @@
 """
 Exam Seat Cards Generator
 -------------------------
-Reads student names from "students.csv", numbers them in the order they
-appear in the file (1, 2, 3, ...), and creates "seat_cards.pdf" with one
+Reads student names from "students.csv", numbers them in CSV order
+(use --random for random order, --seed N to repeat a shuffle), and creates "seat_cards.pdf" with one
 page per student showing the seat/ID number and the name in large,
 centred text, plus a QR code of the name on the right half of the page
 (seat number on the left) - ready to print and place on the chairs.
@@ -28,6 +28,7 @@ CSV format (either works):
 import argparse
 import csv
 import os
+import random
 import sys
 
 from reportlab.graphics import renderPDF
@@ -192,9 +193,16 @@ def main():
     p.add_argument("--start", type=int, default=1, help="First seat number")
     p.add_argument("--portrait", action="store_true",
                    help="Portrait pages (default is landscape)")
+    p.add_argument("--random", action="store_true",
+                   help="Number students in random order instead of CSV order")
+    p.add_argument("--seed", type=int, default=None,
+                   help="Random seed, to reproduce the same seat assignment")
     args = p.parse_args()
 
     names = read_students(args.input)
+    if args.random:
+        # Random seating: shuffle, then number 1, 2, 3... in shuffled order
+        random.Random(args.seed).shuffle(names)
     fonts = setup_fonts()
     pagesize = portrait(A4) if args.portrait else landscape(A4)
     page_w, page_h = pagesize

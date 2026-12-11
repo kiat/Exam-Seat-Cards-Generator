@@ -2,16 +2,16 @@
 
 A small Python tool that turns a list of student names into printable exam seat cards.
 
-It reads names from a CSV file, numbers the students in the order they appear in the file, and creates a PDF with **one page per student**. Each page shows the student's seat number and name in large, centred text, ready to print and place on the chairs so students can find their seats quickly on exam day.
+It reads names from a CSV file, numbers the students in the order they appear in the file, and creates a PDF with **one page per student**. Each page shows the seat number on the left, a **QR code** of the student's name on the right, and the name in large text below, ready to print and place on the chairs so students can find their seats quickly on exam day.
 
 ```
 ┌──────────────────────────────────────┐
 │            Final Exam                │
 │                                      │
-│             SEAT NO.                 │
-│                                      │
-│                12                    │
-│                                      │
+│   SEAT NO.      │    ▛▀▀▜▞▚▛▀▀▜      │
+│                 │    ▌▀▀▐▚▞▌▀▀▐      │
+│      12         │    ▙▄▄▟▞▚▙▄▄▟      │
+│                 │                    │
 │         ────────────────             │
 │          Alice Johnson               │
 └──────────────────────────────────────┘
@@ -39,7 +39,9 @@ It reads names from a CSV file, numbers the students in the order they appear in
 
 ## Features
 
-- **Automatic numbering:** students are numbered 1, 2, 3, … in the order they appear in the CSV file.
+- **Automatic numbering:** students are numbered 1, 2, 3, … in the order they appear in the CSV file (default).
+- **Random seating (optional):** use `--random` to assign seat numbers in random order, and `--seed N` to repeat the same shuffle.
+- **QR code on every card:** generated from the student's name and placed on the right half of the page, next to the seat number on the left.
 - **One page per student:** a single PDF containing every seat card, ready to print in one go.
 - **Large, centred text:** the seat number fills a big part of the page and is readable from a distance.
 - **Long names handled:** names that are too long for one line wrap onto two balanced lines and shrink only if still needed.
@@ -127,7 +129,7 @@ When no recognised header is found, the **first column** of every row is used as
 - Extra spaces inside or around names are cleaned up (`"  Bob   Smith "` becomes `"Bob Smith"`).
 - Separators can be commas (`,`), semicolons (`;`) or tabs. Semicolons are common in European versions of Excel, and they are detected automatically.
 - Save the file as **UTF-8** if your names contain special characters. In Excel, choose *File → Save As → CSV UTF-8 (Comma delimited)*.
-- Want to seat students randomly instead of in list order? Shuffle the rows in Excel first (add a column with `=RAND()`, sort by it, then delete it) and save the CSV.
+- Want to seat students randomly instead of in list order? Just run the script with `--random` (see [Command-Line Options](#command-line-options)); no need to shuffle the CSV yourself.
 
 ---
 
@@ -164,6 +166,8 @@ All options are optional. Without any options the script reads `students.csv` an
 | `--title "TEXT"` | *(none)* | A title printed at the top of every page, such as the exam name or room. |
 | `--start N` | `1` | The number given to the first student. Useful for numbering across several rooms. |
 | `--portrait` | landscape | Use portrait A4 pages instead of landscape. |
+| `--random` | off (CSV order) | Assign seat numbers in random order instead of CSV order. The PDF pages are in seat-number order. |
+| `--seed N` | *(none)* | Random seed. With `--random`, the same seed always gives the same seat assignment, so you can regenerate identical cards. Without it, every run gives a different shuffle. |
 | `-h`, `--help` | | Show the built-in help message. |
 
 ---
@@ -189,6 +193,18 @@ python seat_cards.py --input room1.csv --output room1.pdf --title "Room 1"
 python seat_cards.py --input room2.csv --output room2.pdf --title "Room 2" --start 31
 ```
 
+Seat students in random order:
+
+```bash
+python seat_cards.py --random
+```
+
+Random order that you can reproduce later (same seed = same seating):
+
+```bash
+python seat_cards.py --random --seed 42
+```
+
 Create portrait pages:
 
 ```bash
@@ -203,12 +219,13 @@ Each page (A4, landscape by default) contains, from top to bottom:
 
 1. A rounded border around the page.
 2. The exam title, if `--title` was given.
-3. The label **SEAT NO.**
-4. The seat number in very large bold type.
-5. A divider line.
-6. The student's name in large bold type. Long names wrap onto two lines.
+3. The middle area, split into two halves by a thin vertical line:
+   - **Left:** the label **SEAT NO.** and the seat number in very large bold type.
+   - **Right:** a **QR code** generated from the student's name.
+4. A horizontal divider line.
+5. The student's name in large bold type, centred. Long names wrap onto two lines.
 
-Everything is centred horizontally on the page.
+The QR code uses ReportLab's built-in generator, so no extra package is needed. Scanning it gives the student's name exactly as printed on the card.
 
 ---
 
@@ -269,6 +286,7 @@ The look of each page is defined in the `draw_card()` function in `seat_cards.py
 
 - **Label text:** change `"SEAT NO."` to anything you like, for example `"PLATZ NR."` or `"SIRA NO."`.
 - **Colours:** change the `HexColor("#333333")` and `HexColor("#555555")` values.
+- **QR code size:** change `qr_size = min(half_w, page_h * 0.38)` in `draw_card()`.
 - **Name size:** change the `60` in `fit_font_size(name, bold, 60, usable_w)` to make names bigger or smaller.
 - **Paper size:** replace `A4` with `letter` (imported from `reportlab.lib.pagesizes`) for US Letter paper.
 - **Border:** change `c.setLineWidth(4)` for a thicker or thinner border, or remove the `c.roundRect(...)` line to drop it.
