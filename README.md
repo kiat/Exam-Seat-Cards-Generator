@@ -165,6 +165,7 @@ All options are optional. Without any options the script reads `students.csv` an
 | `--title "TEXT"` | *(none)* | A title printed at the top of every page, such as the exam name or room. |
 | `--start N` | `1` | The number given to the first student. Useful for numbering across several rooms. |
 | `--portrait` | landscape | Use portrait A4 pages instead of landscape. |
+| `--no-number` | off (number shown) | Do not display the seat number. The QR code is centred in the upper half instead. |
 | `--random` | off (CSV order) | Assign seat numbers in random order instead of CSV order. The PDF pages are in seat-number order. |
 | `--seed N` | *(none)* | Random seed. With `--random`, the same seed always gives the same seat assignment, so you can regenerate identical cards. Without it, every run gives a different shuffle. |
 | `-h`, `--help` | | Show the built-in help message. |
@@ -204,6 +205,12 @@ Random order that you can reproduce later (same seed = same seating):
 python seat_cards.py --random --seed 42
 ```
 
+Hide the seat number (QR code and name only):
+
+```bash
+python seat_cards.py --no-number
+```
+
 Create portrait pages:
 
 ```bash
@@ -221,6 +228,7 @@ Each page (A4, landscape by default) is split horizontally into two parts, each 
 2. Split into two sides by a thin vertical line:
    - **Left:** the label **SEAT NO.** and the seat number in large bold type.
    - **Right:** a **QR code** generated from the student's name.
+   - With `--no-number`, the number and vertical line are omitted and the QR code is centred.
 
 **Lower half**
 3. The student's name in large bold type, centred. Long names wrap onto two lines.

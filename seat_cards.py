@@ -3,7 +3,7 @@
 Exam Seat Cards Generator
 -------------------------
 Reads student names from "students.csv", numbers them in CSV order
-(use --random for random order, --seed N to repeat a shuffle), and creates "seat_cards.pdf" with one
+(use --random for random order, --no-number to hide the number, --seed N to repeat a shuffle), and creates "seat_cards.pdf" with one
 page per student showing the seat/ID number and the name in large,
 text. The card's upper half has the seat number (left) and a QR code of the
 name (right); the lower half has the name - ready to print and place on the chairs.
@@ -117,7 +117,8 @@ def draw_qr(c, text, center_x, center_y, size):
     renderPDF.draw(d, c, center_x - size / 2, center_y - size / 2)
 
 
-def draw_card(c, page_w, page_h, seat_no, name, title, fonts):
+def draw_card(c, page_w, page_h, seat_no, name, title, fonts,
+              show_number=True):
     regular, bold = fonts
     margin = 36                      # 0.5 inch
     usable_w = page_w - 2 * margin - 60
@@ -151,26 +152,30 @@ def draw_card(c, page_w, page_h, seat_no, name, title, fonts):
     right_cx = page_w * 0.75
     half_w = page_w / 2 - margin - 40
 
-    # thin vertical line between the number and the QR code
-    c.line(cx, bottom, cx, top)
+    if show_number:
+        # thin vertical line between the number and the QR code
+        c.line(cx, bottom, cx, top)
 
-    # LEFT: "SEAT NO." label and big seat / ID number
-    label_h = 55
-    c.setFillColor(HexColor("#555555"))
-    c.setFont(regular, 32)
-    c.drawCentredString(left_cx, top - 30, "SEAT NO.")
+        # LEFT: "SEAT NO." label and big seat / ID number
+        label_h = 55
+        c.setFillColor(HexColor("#555555"))
+        c.setFont(regular, 32)
+        c.drawCentredString(left_cx, top - 30, "SEAT NO.")
 
-    num = str(seat_no)
-    avail_h = region_h - label_h
-    num_size = fit_font_size(num, bold, int(avail_h / 0.75), half_w)
-    digit_h = 0.72 * num_size
-    baseline = bottom + (avail_h - digit_h) / 2
-    c.setFillColor(black)
-    c.setFont(bold, num_size)
-    c.drawCentredString(left_cx, baseline, num)
+        num = str(seat_no)
+        avail_h = region_h - label_h
+        num_size = fit_font_size(num, bold, int(avail_h / 0.75), half_w)
+        digit_h = 0.72 * num_size
+        baseline = bottom + (avail_h - digit_h) / 2
+        c.setFillColor(black)
+        c.setFont(bold, num_size)
+        c.drawCentredString(left_cx, baseline, num)
+        qr_cx = right_cx
+    else:
+        qr_cx = cx                   # no number: QR code is centred
 
-    # RIGHT: QR code generated from the student's name
-    draw_qr(c, name, right_cx, region_cy, min(half_w, region_h))
+    # QR code generated from the student's name
+    draw_qr(c, name, qr_cx, region_cy, min(half_w, region_h))
 
     # ---- LOWER HALF: student name, centred in the bottom 50% --------
     lower_cy = (mid + margin) / 2
@@ -204,6 +209,8 @@ def main():
     p.add_argument("--start", type=int, default=1, help="First seat number")
     p.add_argument("--portrait", action="store_true",
                    help="Portrait pages (default is landscape)")
+    p.add_argument("--no-number", action="store_true",
+                   help="Do not display the seat number on the cards")
     p.add_argument("--random", action="store_true",
                    help="Number students in random order instead of CSV order")
     p.add_argument("--seed", type=int, default=None,
@@ -221,7 +228,8 @@ def main():
     c = canvas.Canvas(args.output, pagesize=pagesize)
     c.setTitle("Exam Seat Cards")
     for i, name in enumerate(names):
-        draw_card(c, page_w, page_h, args.start + i, name, args.title, fonts)
+        draw_card(c, page_w, page_h, args.start + i, name, args.title, fonts,
+                  show_number=not args.no_number)
         c.showPage()                 # one page per student
     c.save()
 
