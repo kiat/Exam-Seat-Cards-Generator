@@ -23,6 +23,12 @@ CSV format (either works):
           Alice Johnson
           Bob Smith
     - Or no header at all: the first column of each row is the name.
+    - An optional ID column ("ID", "Student ID", ...) - or the second column
+      when there is no header - holds the student ID, e.g.
+          Name,ID
+          Alice Johnson,aj23876
+      Use --qr id to encode the ID in the QR code, or --qr both for
+      "Name,ID" on one line (default: --qr name).
 """
 
 import argparse
@@ -42,6 +48,8 @@ from reportlab.pdfgen import canvas
 
 NAME_HEADERS = {"name", "names", "student", "student name", "student_name",
                 "full name", "fullname", "full_name"}
+ID_HEADERS = {"id", "ids", "id number", "id_number", "student id",
+              "student_id", "studentid", "student number"}
 
 # Unicode fonts tried in order (support accented / non-English letters).
 # If none is found, the built-in Helvetica is used (basic Latin only).
@@ -66,7 +74,7 @@ def setup_fonts():
 
 
 def read_students(path):
-    """Return the list of student names in file order."""
+    """Return a list of (name, id) tuples in file order (id may be "")."""
     if not os.path.exists(path):
         sys.exit(f"Error: '{path}' not found. Put it next to this script.")
 
@@ -85,15 +93,21 @@ def read_students(path):
 
     # Detect a header row and which column holds the name
     header = [c.strip().lower() for c in rows[0]]
-    name_col = 0
-    if any(h in NAME_HEADERS for h in header):
-        name_col = next(i for i, h in enumerate(header) if h in NAME_HEADERS)
+    name_col, id_col = 0, 1          # defaults when there is no header
+    if any(h in NAME_HEADERS or h in ID_HEADERS for h in header):
+        name_col = next((i for i, h in enumerate(header)
+                         if h in NAME_HEADERS), 0)
+        id_col = next((i for i, h in enumerate(header) if h in ID_HEADERS),
+                      None)
         rows = rows[1:]
 
     names = []
     for r in rows:
         if name_col < len(r) and r[name_col].strip():
-            names.append(" ".join(r[name_col].split()))  # tidy spaces
+            sid = ""
+            if id_col is not None and id_col < len(r):
+                sid = r[id_col].strip()
+            names.append((" ".join(r[name_col].split()), sid))  # tidy spaces
     if not names:
         sys.exit("Error: no student names found in the file.")
     return names
@@ -118,7 +132,7 @@ def draw_qr(c, text, center_x, center_y, size):
 
 
 def draw_card(c, page_w, page_h, seat_no, name, title, fonts,
-              show_number=True):
+              show_number=True, qr_text=None):
     regular, bold = fonts
     margin = 36                      # 0.5 inch
     usable_w = page_w - 2 * margin - 60
@@ -174,8 +188,8 @@ def draw_card(c, page_w, page_h, seat_no, name, title, fonts,
     else:
         qr_cx = cx                   # no number: QR code is centred
 
-    # QR code generated from the student's name
-    draw_qr(c, name, qr_cx, region_cy, min(half_w, region_h))
+    # QR code generated from the chosen text (student ID or name)
+    draw_qr(c, qr_text or name, qr_cx, region_cy, min(half_w, region_h))
 
     # ---- LOWER HALF: student name, centred in the bottom 50% --------
     lower_cy = (mid + margin) / 2
@@ -215,9 +229,25 @@ def main():
                    help="Number students in random order instead of CSV order")
     p.add_argument("--seed", type=int, default=None,
                    help="Random seed, to reproduce the same seat assignment")
+    p.add_argument("--qr", choices=("id", "name", "both"), default="name",
+                   help="What the QR code encodes: the student's ID, name, or "
+                        "both as 'Name,ID' (default: name)")
     args = p.parse_args()
 
-    names = read_students(args.input)
+    students = read_students(args.input)
+    if args.qr in ("id", "both"):
+        missing = [n for n, i in students if not i]
+        if missing:
+            sys.exit(f"Error: --qr {args.qr} needs an ID for every student; missing "
+                     "for: " + ", ".join(missing))
+    names = students
+
+    def qr_text(name, sid):
+        if args.qr == "id":
+            return sid
+        if args.qr == "both":
+            return f"{name},{sid}"
+        return name
     if args.random:
         # Random seating: shuffle, then number 1, 2, 3... in shuffled order
         random.Random(args.seed).shuffle(names)
@@ -227,15 +257,16 @@ def main():
 
     c = canvas.Canvas(args.output, pagesize=pagesize)
     c.setTitle("Exam Seat Cards")
-    for i, name in enumerate(names):
+    for i, (name, sid) in enumerate(names):
         draw_card(c, page_w, page_h, args.start + i, name, args.title, fonts,
-                  show_number=not args.no_number)
+                  show_number=not args.no_number,
+                  qr_text=qr_text(name, sid))
         c.showPage()                 # one page per student
     c.save()
 
     print(f"Created '{args.output}' with {len(names)} page(s):")
-    for i, name in enumerate(names):
-        print(f"  Seat {args.start + i:>3}: {name}")
+    for i, (name, sid) in enumerate(names):
+        print(f"  Seat {args.start + i:>3}: {name} {sid}".rstrip())
 
 
 if __name__ == "__main__":

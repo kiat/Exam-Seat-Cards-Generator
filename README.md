@@ -2,7 +2,7 @@
 
 A small Python tool that turns a list of student names into printable exam seat cards.
 
-It reads names from a CSV file, numbers the students in the order they appear in the file, and creates a PDF with **one page per student**. Each page shows the seat number on the left, a **QR code** of the student's name on the right, and the name in large text below, ready to print and place on the chairs so students can find their seats quickly on exam day.
+It reads names from a CSV file, numbers the students in the order they appear in the file, and creates a PDF with **one page per student**. Each page shows the seat number on the left, a **QR code** of the student's ID, name or both on the right, and the name in large text below, ready to print and place on the chairs so students can find their seats quickly on exam day.
 
 ```
 ┌──────────────────────────────────────┐
@@ -40,7 +40,7 @@ It reads names from a CSV file, numbers the students in the order they appear in
 
 - **Automatic numbering:** students are numbered 1, 2, 3, … in the order they appear in the CSV file (default).
 - **Random seating (optional):** use `--random` to assign seat numbers in random order, and `--seed N` to repeat the same shuffle.
-- **QR code on every card:** generated from the student's name and placed on the right half of the page, next to the seat number on the left.
+- **QR code on every card:** encodes the student's **ID**, **name** or **both** (your choice with `--qr`) and is placed on the right half of the page, next to the seat number on the left.
 - **One page per student:** a single PDF containing every seat card, ready to print in one go.
 - **Large, centred text:** the seat number fills a big part of the page and is readable from a distance.
 - **Long names handled:** names that are too long for one line wrap onto two balanced lines and shrink only if still needed.
@@ -57,7 +57,7 @@ It reads names from a CSV file, numbers the students in the order they appear in
 | File | Description |
 |------|-------------|
 | `seat_cards.py` | The main script. |
-| `students.csv` | The list of student names (input). A sample is included. |
+| `students.csv` | The list of student names and IDs (input). A sample is included. |
 | `seat_cards.pdf` | The generated seat cards (output). Created when you run the script. |
 | `README.md` | This documentation. |
 
@@ -93,23 +93,27 @@ Create a file named **`students.csv`** in the same folder as the script. Put **o
 ### Option A: with a header row (recommended)
 
 ```csv
-Name
-Alice Johnson
-Bob Smith
-Carlos Hernández
-Fatma Yılmaz
+Name,ID
+Alice Johnson,aj23876
+Bob Smith,bs41230
+Carlos Hernández,ch58914
+Fatma Yılmaz,fy30467
 ```
 
 The header is detected automatically if the name column is called one of the following (upper/lower case does not matter):
 
 `Name`, `Names`, `Student`, `Student Name`, `Student_Name`, `Full Name`, `FullName`, `Full_Name`
 
-Your file may contain other columns too. Only the name column is used:
+The **ID column** is optional and is only needed for `--qr id`. It is detected when called one of:
+
+`ID`, `IDs`, `ID Number`, `ID_Number`, `Student ID`, `Student_ID`, `StudentID`, `Student Number`
+
+Your file may contain other columns too; only the name and ID columns are used:
 
 ```csv
-Student Number,Name,Class
-20231,Alice Johnson,10A
-20232,Bob Smith,10A
+Student ID,Name,Class
+aj23876,Alice Johnson,10A
+bs41230,Bob Smith,10A
 ```
 
 ### Option B: no header row
@@ -120,7 +124,12 @@ Bob Smith
 Carlos Hernández
 ```
 
-When no recognised header is found, the **first column** of every row is used as the name.
+```csv
+Alice Johnson,aj23876
+Bob Smith,bs41230
+```
+
+When no recognised header is found, the **first column** of every row is used as the name and the **second column** (if present) as the ID.
 
 ### Notes
 
@@ -168,6 +177,7 @@ All options are optional. Without any options the script reads `students.csv` an
 | `--no-number` | off (number shown) | Do not display the seat number. The QR code is centred in the upper half instead. |
 | `--random` | off (CSV order) | Assign seat numbers in random order instead of CSV order. The PDF pages are in seat-number order. |
 | `--seed N` | *(none)* | Random seed. With `--random`, the same seed always gives the same seat assignment, so you can regenerate identical cards. Without it, every run gives a different shuffle. |
+| `--qr {id,name,both}` | `name` | What the QR code encodes: the student's ID (from the CSV's ID column), the student's name, or both on one line separated by a comma (`Alice Johnson,aj23876`). With `--qr id` or `--qr both`, every student must have an ID, otherwise the script stops and lists who is missing. |
 | `-h`, `--help` | | Show the built-in help message. |
 
 ---
@@ -205,6 +215,18 @@ Random order that you can reproduce later (same seed = same seating):
 python seat_cards.py --random --seed 42
 ```
 
+Encode the student ID in the QR code instead of the name:
+
+```bash
+python seat_cards.py --qr id
+```
+
+Encode both name and ID in the QR code:
+
+```bash
+python seat_cards.py --qr both
+```
+
 Hide the seat number (QR code and name only):
 
 ```bash
@@ -227,7 +249,7 @@ Each page (A4, landscape by default) is split horizontally into two parts, each 
 1. The exam title at the top, if `--title` was given.
 2. Split into two sides by a thin vertical line:
    - **Left:** the label **SEAT NO.** and the seat number in large bold type.
-   - **Right:** a **QR code** generated from the student's name.
+   - **Right:** a **QR code** generated from the student's ID, name or both, depending on `--qr`.
    - With `--no-number`, the number and vertical line are omitted and the QR code is centred.
 
 **Lower half**
@@ -235,7 +257,7 @@ Each page (A4, landscape by default) is split horizontally into two parts, each 
 
 A rounded border surrounds the page, and a horizontal divider marks the split between the two halves.
 
-The QR code uses ReportLab's built-in generator, so no extra package is needed. Scanning it gives the student's name exactly as printed on the card.
+The QR code uses ReportLab's built-in generator, so no extra package is needed. By default (`--qr name`) scanning it gives the student's name exactly as printed on the card; with `--qr id` it gives the ID exactly as written in the CSV; with `--qr both` it gives `<name>,<id>` on one line, e.g. `Alice Johnson,aj23876`.
 
 ---
 
@@ -282,6 +304,7 @@ FONT_CANDIDATES = [
 | `Error: 'students.csv' not found` | Make sure the CSV is in the same folder you run the command from, or give its path with `--input`. |
 | `Error: 'students.csv' is empty` | The file has no content. Add the student names and save again. |
 | `Error: no student names found in the file` | The name column is empty or not where the script expects it. Check the header name (see [Preparing the CSV File](#preparing-the-csv-file)) or move the names to the first column. |
+| `Error: --qr id needs an ID for every student` (or `--qr both`) | Some rows have no ID. Add an ID column (see [Preparing the CSV File](#preparing-the-csv-file)), fill in the listed students, or use `--qr name`. |
 | The header (e.g. "Name") appears as a student | Your header is not one of the recognised names. Rename it to `Name`, or delete the header row. |
 | Strange characters like `Ã©` instead of `é` | The CSV was not saved as UTF-8. Re-save it as *CSV UTF-8* in Excel. |
 | Letters appear as black boxes | No Unicode font was found. See [Fonts and Special Characters](#fonts-and-special-characters). |
