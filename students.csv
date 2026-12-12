@@ -1,6 +1,6 @@
-Name,ID
-Alice Johnson,aj23876
-Bob Smith,bs41230
-Carlos Hernández,ch58914
-Fatma Yılmaz,fy30467
-Maximilian Alexander von Rosenberg-Hohenstein,mh75102
+Student,ID,SIS User ID
+Alice Johnson,1234567,aj23876
+Bob Smith,2345678,bs41230
+Carlos Hernández,3456789,ch58914
+Fatma Yılmaz,4567890,fy30467
+Maximilian Alexander von Rosenberg-Hohenstein,5678901,mh75102
