@@ -1,4 +1,4 @@
-# Exam Seat Cards Generator
+# Student Cards Generator
 
 A small Python tool that turns a list of student names into printable exam seat cards. It works just as well for **class attendance**: the QR code on each card can be scanned to record who is present.
 
